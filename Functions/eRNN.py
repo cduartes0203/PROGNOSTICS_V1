@@ -139,6 +139,9 @@ class eRNN:
         self.τ = τ
         self.x = np.zeros(nI + 1)
 
+        self.yMS = []
+        self.tMS = []
+
         self.hP = [0.1 * np.ones(size) for size in self.nR]
         self.hP2 = [0.1 * np.ones(size) for size in self.nR]
         self.hL2 = [0.1 * np.ones(size) for size in self.nR]
@@ -365,6 +368,7 @@ class eRNN:
         # Um passo livre a partir do estado de predição hP2 (avança hP2)
         curr_in = np.append(x, 1)
         for l in range(self.nL):
+            #print('curr_in',curr_in)
             hP = self.hP2[l]
             uP = (self.wR[l] @ hP) + (self.wI[l] @ curr_in)
             hP = hP * (1 - 1 / self.τ) + self.Activation(uP) / self.τ
@@ -374,6 +378,29 @@ class eRNN:
 
     def Predict(self, x):
         return self.Advance(x)[self.n]
+
+    def PredictMultiStep(self,x,EoL=0.3,lim=120):
+        y = x[-1]
+        yP = np.array([])
+        hS = [h.copy() for h in self.hP]
+        x_win = np.array(x, dtype=float)
+
+        while y >= EoL:
+            if len(yP) >= lim: break
+            curr_in = np.append(x_win, 1)
+            for l in range(self.nL):
+                h = hS[l]
+                u = (self.wR[l] @ h) + (self.wI[l] @ curr_in)
+                h = h * (1 - 1 / self.τ) + self.Activation(u) / self.τ
+                hS[l] = h
+                curr_in = np.append(h, 1)
+            yOut = self.wO @ hS[-1]
+            y = yOut[self.n]
+            yP = np.append(yP, y)
+            x_win = np.append(x_win[1:], y)
+
+        self.yMS.append(yP)
+        self.tMS.append((np.arange(len(yP))+self.k))
 
     def PredictionVector(self, x):
         return self.Advance(x)
